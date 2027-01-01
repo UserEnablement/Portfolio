@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF Shelf</title>
+<style>
+:root{
+  /* palette from "Trade, Don't Add" (AML Skill Shot) */
+  --navy:#0A2E4D;--plum:#3A1B3D;--burnt:#E8702F;--rasp:#6E1A34;--amber:#F2A33D;
+  --m-navy:#0B1230;--m-ink:#1E2761;--m-paper:#F6F8FC;--m-line:#E1E6F0;
+  --teal:#028090;--mint:#00A896;--blue:#1B6FA8;--teal-soft:#D7F5EF;
+  /* semantic tokens */
+  --bg:#F6F8FC;--panel:#FFFFFF;--ink:#1E2761;--head:#0B1230;--mute:#667085;--line:#E1E6F0;
+  --brand:#028090;--brand-ink:#FFFFFF;--btn:#028090;
+  --warn:#7A4A00;--warn-bg:#FDF0DB;--bad:#6E1A34;--bad-bg:#F6E3E9;--ok:#028090;
+  --hdr:#0B1230;--field-bg:#FFFFFF;--tag-bg:#D7F5EF;--tag-ink:#1E2761;
+  --shadow:0 3px 10px rgba(11,18,48,.05)
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0E1536;--panel:#162049;--ink:#E1E6F0;--head:#FFFFFF;--mute:#9AA5C7;--line:#2A3566;
+  --brand:#00A896;--brand-ink:#0B1230;
+  --warn:#F2A33D;--warn-bg:#3B2A10;--bad:#F2A1B8;--bad-bg:#3A1B3D;--ok:#2FD1BE;
+  --hdr:#070B1F;--field-bg:#162049;--tag-bg:#0F3340;--tag-ink:#BFEFE8;--shadow:none
+}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px}
+button:hover{border-color:var(--teal)}
+button.primary{background:var(--btn);color:#fff;border-color:var(--btn)}
+button.primary:hover{background:var(--rasp);border-color:var(--rasp)}
+button.danger{color:var(--bad)}
+button.danger:hover{border-color:var(--rasp)}
+button.ghost{border-color:transparent;background:transparent}
+input[type=search],input[type=text],select{background:var(--field-bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+
+/* ---------- header: navy "hero" band with teal glows ---------- */
+header{position:sticky;top:0;z-index:20;color:#fff;border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 3px 10px rgba(11,18,48,.25);
+  background:radial-gradient(circle at 96% -60%,rgba(0,168,150,.32),transparent 55%),radial-gradient(circle at 2% 160%,rgba(2,128,144,.30),transparent 55%),var(--hdr)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px}
+.logo{font-weight:700;font-size:18px;margin-right:8px;color:#fff;letter-spacing:.2px}
+.logo span{color:var(--mint)}
+.spacer{flex:1}
+.search{display:flex;gap:8px;flex:1;min-width:260px;max-width:720px}
+.search input{flex:1;min-width:0}
+header .bar>button,header details.menu summary{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.24)}
+header .bar>button:hover,header details.menu summary:hover{border-color:var(--mint)}
+header .bar>button.primary{background:var(--btn);border-color:var(--mint)}
+header .bar>button.primary:hover{background:var(--rasp);border-color:var(--rasp)}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#C7CDE8}
+.pill.ok{color:#2FD1BE}
+.pill.needs{color:#0B1230;background:var(--amber);cursor:pointer;border-color:transparent}
+.tagbar{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 12px}
+.tagbar.all{max-height:28vh;overflow:auto}
+.trow{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.trow b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--head)}
+.trow button{padding:3px 9px;font-size:12px}
+.chip{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.chip.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.tagbar .chip{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#C7CDE8}
+.tagbar .chip:hover{border-color:var(--mint)}
+.tagbar .chip.on{background:var(--mint);color:#0B1230;border-color:var(--mint)}
+
+main{padding:16px;max-width:1500px;margin:0 auto}
+.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:10px;background:var(--warn-bg);color:var(--warn);border-left:3px solid var(--amber);margin-bottom:12px}
+.banner.info{background:var(--panel);color:var(--mute);border:1px solid var(--line);border-left:3px solid var(--teal)}
+.status{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--mute);margin-bottom:12px}
+.selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--brand);color:var(--brand-ink);border-radius:10px;margin-bottom:12px}
+.selbar button{color:var(--ink)}
+.selbar button.danger{color:var(--bad)}
+
+/* ---------- cards ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:16px}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.card.dup-exact{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad-bg)}
+.card.dup-similar{border-color:var(--amber);box-shadow:0 0 0 2px var(--warn-bg)}
+.card.sel{outline:3px solid var(--mint)}
+.cover{aspect-ratio:3/4;background:var(--bg);cursor:pointer;overflow:hidden}
+.cover img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;color:#fff}
+.chk{position:absolute;top:8px;left:8px;background:var(--panel);border-radius:6px;padding:3px 5px;opacity:0;transition:.1s;box-shadow:0 1px 4px rgba(11,18,48,.25)}
+.chk input{accent-color:var(--teal)}
+.card:hover .chk,.card.sel .chk,.selecting .chk{opacity:1}
+.meta{padding:10px 12px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.meta h3{margin:0;font-size:14px;line-height:1.3;color:var(--head);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.au{margin:0;color:var(--ink)}
+.sub,.path{margin:0;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{align-self:flex-start;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:0;margin-top:4px}
+.badge.exact{background:var(--bad-bg);color:var(--bad)}
+.badge.similar{background:var(--warn-bg);color:var(--warn)}
+.badge.unlinked{background:var(--bg);color:var(--mute);border:1px solid var(--line)}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.tags span{font-size:11px;background:var(--tag-bg);color:var(--tag-ink);border-radius:6px;padding:1px 6px}
+.acts{display:flex;gap:6px;margin-top:8px}
+.acts button{padding:4px 9px;font-size:12px}
+mark{background:var(--amber);color:#0B1230;border-radius:3px;padding:0 1px}
+.grid.list{grid-template-columns:1fr;gap:8px}
+.grid.list .card{flex-direction:row;align-items:stretch}
+.grid.list .cover{width:64px;aspect-ratio:3/4;flex:none}
+.grid.list .meta{flex:1}
+.grid.list .chk{opacity:1;top:6px;left:6px;transform:scale(.85)}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:56px 20px;text-align:center;color:var(--mute);background:var(--panel)}
+.empty h2{color:var(--head);margin:0 0 8px}
+.empty .row{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+
+/* ---------- overlays ---------- */
+#drop{position:fixed;inset:0;background:linear-gradient(135deg,rgba(10,46,77,.94) 0%,rgba(58,27,61,.94) 55%,rgba(232,112,47,.94) 100%);color:#fff;display:none;align-items:center;justify-content:center;font-size:26px;font-weight:700;z-index:100;pointer-events:none}
+#drop.on{display:flex}
+#progress{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--teal);border-radius:12px;box-shadow:0 8px 30px rgba(11,18,48,.3);padding:12px 14px;display:none;z-index:50}
+#progress.on{display:block}
+#progress .t{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px;color:var(--ink)}
+#progress .t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{height:6px;background:var(--line);border-radius:6px;overflow:hidden}
+.fill{height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--mint));transition:width .15s}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0B1230;color:#fff;border-left:4px solid var(--mint);padding:10px 16px;border-radius:10px;display:none;z-index:60;max-width:min(640px,92vw)}
+#toast.on{display:block}
+#toast.err{background:#6E1A34;color:#fff;border-left-color:var(--amber)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:20px;width:min(480px,92vw)}
+dialog::backdrop{background:rgba(11,18,48,.55)}
+dialog h2{margin:0 0 12px;color:var(--head)}
+dialog label{display:block;margin-bottom:10px;font-weight:600}
+dialog input{display:block;width:100%;margin-top:4px;font-weight:400}
+dialog menu{display:flex;justify-content:flex-end;gap:8px;padding:0;margin:14px 0 0}
+.hint{color:var(--mute);font-size:12px;margin:0;word-break:break-all}
+
+/* ---------- footer: navy → plum → orange gradient ---------- */
+footer{color:rgba(255,255,255,.88);font-size:12px;text-align:center;margin-top:24px;padding:28px max(16px,calc(50% - 320px)) 40px;background:linear-gradient(135deg,var(--navy) 0%,var(--plum) 70%,var(--burnt) 100%)}
+
+details.menu{position:relative}
+details.menu summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:var(--panel)}
+details.menu summary::-webkit-details-marker{display:none}
+details.menu .pop{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 30px rgba(11,18,48,.3);padding:6px;min-width:260px;display:flex;flex-direction:column;gap:2px;z-index:30}
+details.menu .pop button{text-align:left;border:0;background:transparent;color:var(--ink)}
+details.menu .pop button:hover{background:var(--bg);color:var(--rasp)}
+@media(prefers-color-scheme:dark){details.menu .pop button:hover{color:var(--mint)}}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo">PDF <span>Shelf</span></div>
+    <button class="primary" id="btnFiles">+ Add files</button>
+    <button class="primary" id="btnFolder">+ Add folder</button>
+    <button id="btnRescan" title="Re-read all folders you added and pick up new PDFs">↻ Rescan folders</button>
+    <div class="search">
+      <input type="search" id="q" placeholder="Search…   (press / to focus)" autocomplete="off">
+      <select id="field" title="Where to search">
+        <option value="all">Everywhere</option>
+        <option value="title">Title</option>
+        <option value="author">Author</option>
+        <option value="topic">Topic / tags</option>
+        <option value="text">Inside (first pages)</option>
+      </select>
+    </div>
+    <select id="sort" title="Sort">
+      <option value="added">Newest added</option>
+      <option value="title">Title A–Z</option>
+      <option value="author">Author A–Z</option>
+      <option value="pages">Most pages</option>
+      <option value="size">Largest file</option>
+    </select>
+    <button id="btnView" title="Switch grid / list">▦ / ☰</button>
+    <button id="btnDup">Duplicates</button>
+    <details class="menu" id="menu">
+      <summary>⋯ Backup</summary>
+      <div class="pop">
+        <button id="btnLink">🔗 Link auto-backup file…</button>
+        <button id="btnExport">⬇ Export library (.json)</button>
+        <button id="btnImport">⬆ Import / restore library…</button>
+        <p class="hint" style="padding:6px 10px">Your library lives in this browser. The backup file lets you restore it if browser data is ever cleared.</p>
+      </div>
+    </details>
+    <span class="pill" id="bk">Backup: not set up</span>
+  </div>
+  <div class="tagbar" id="tagbar"></div>
+</header>
+
+<main>
+  <div id="banners"></div>
+  <div id="selbar" class="selbar" style="display:none"></div>
+  <div class="status" id="status"></div>
+  <div id="lib"></div>
+</main>
+<footer id="foot"></footer>
+
+<div id="drop">Drop PDFs or folders to add them</div>
+<div id="progress"><div class="t"><span id="pText"></span><button id="pCancel" class="ghost">Cancel</button></div><div class="track"><div class="fill" id="pFill"></div></div></div>
+<div id="toast"></div>
+
+<dialog id="editDlg">
+  <form method="dialog" id="editForm">
+    <h2>Edit details</h2>
+    <label>Title<input type="text" id="eTitle"></label>
+    <label>Author<input type="text" id="eAuthor"></label>
+    <label>Topics / tags (comma-separated)<input type="text" id="eTags"></label>
+    <p class="hint" id="ePath"></p>
+    <menu><button value="cancel">Cancel</button><button value="ok" class="primary">Save</button></menu>
+  </form>
+</dialog>
+
+<dialog id="topicDlg">
+  <h2>Manage topics</h2>
+  <p class="hint" style="margin-bottom:10px">Rename a topic, or rename it to an existing one to merge them. Hide removes it from the list. Your books and files are never changed.</p>
+  <input type="search" id="topicFilter" placeholder="Filter topics…" style="width:100%;margin-bottom:8px">
+  <div id="topicList" style="max-height:50vh;overflow:auto"></div>
+  <menu><button id="topicReset" class="danger">Undo all changes</button><button id="topicClose" class="primary">Done</button></menu>
+</dialog>
+
+<input type="file" id="fileInput" accept=".pdf,application/pdf" multiple class="sr">
+<input type="file" id="folderInput" webkitdirectory multiple class="sr">
+<input type="file" id="importInput" accept=".json,application/json" class="sr">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const WORKER_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtSize = n => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB";
+const isPdf = n => /\.pdf$/i.test(n);
+const cleanName = n => n.replace(/\.pdf$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+const titleKey = s => (s || "").toLowerCase().replace(/\(\d+\)|\bcopy\b|\bv\d+\b/g, "").replace(/[^a-z0-9]+/g, "");
+const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const BAD_TITLE = /^(untitled|microsoft word|.*\.(docx?|indd|pptx?|tex|rtf|txt)$)/i;
+
+/* ---------- state ---------- */
+let db, books = [], coverURL = new Map(), session = new Map();
+const state = { q: "", field: "all", sort: "added", view: "grid", dupOnly: false, tag: null, group: null, sel: new Set() };
+let cancelFlag = false, chain = Promise.resolve();
+const linked = b => session.has(b.id) || !!b.handle;
+
+/* ---------- IndexedDB ---------- */
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("pdf-shelf", 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore("books", { keyPath: "id" }); r.result.createObjectStore("meta", { keyPath: "key" }); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+const tx = (store, mode, fn) => new Promise((res, rej) => {
+  const t = db.transaction(store, mode), s = t.objectStore(store), out = fn(s);
+  t.oncomplete = () => res(out && typeof out === "object" && "result" in out ? out.result : out);
+  t.onerror = t.onabort = () => rej(t.error);
+});
+const metaGet = k => tx("meta", "readonly", s => s.get(k)).then(r => r ? r.value : undefined);
+const metaSet = (k, v) => tx("meta", "readwrite", s => s.put({ key: k, value: v }));
+const clean = b => Object.fromEntries(Object.entries(b).filter(([k]) => k[0] !== "_"));
+async function saveBook(b) {
+  try { await tx("books", "readwrite", s => s.put(clean(b))); }
+  catch (e) { await tx("books", "readwrite", s => s.put({ ...clean(b), handle: null })); }
+  scheduleBackup();
+}
+
+/* ---------- PDF reading ---------- */
+async function initPdfJs() {
+  try {
+    const t = await (await fetch(WORKER_URL)).text();
+    pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([t], { type: "text/javascript" }));
+  } catch (e) { pdfjsLib.GlobalWorkerOptions.workerSrc = WORKER_URL; }
+}
+async function fingerprint(file) {
+  const n = 65536;
+  const head = await file.slice(0, n).arrayBuffer();
+  const tail = file.size > n ? await file.slice(Math.max(n, file.size - n)).arrayBuffer() : new ArrayBuffer(0);
+  const buf = new Uint8Array(head.byteLength + tail.byteLength + 8);
+  buf.set(new Uint8Array(head), 0); buf.set(new Uint8Array(tail), head.byteLength);
+  new DataView(buf.buffer).setFloat64(head.byteLength + tail.byteLength, file.size);
+  let h;
+  if (window.crypto && crypto.subtle) {
+    const d = await crypto.subtle.digest("SHA-256", buf);
+    h = [...new Uint8Array(d)].slice(0, 12).map(x => x.toString(16).padStart(2, "0")).join("");
+  } else { let x = 2166136261; for (const b of buf) { x ^= b; x = Math.imul(x, 16777619); } h = (x >>> 0).toString(16); }
+  return file.size + "-" + h;
+}
+async function renderCover(pdf) {
+  const page = await pdf.getPage(1), v0 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: 320 / v0.width });
+  const c = document.createElement("canvas"); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  return new Promise(r => c.toBlob(r, "image/jpeg", 0.8));
+}
+async function outlineText(pdf) {
+  const o = await pdf.getOutline().catch(() => null); if (!o) return "";
+  const t = []; let len = 0;
+  (function walk(a, d) { for (const n of a) { if (len > 8000) return; if (n.title) { const s = n.title.trim(); t.push(s); len += s.length; } if (n.items && d < 2) walk(n.items, d + 1); } })(o, 0);
+  return t.join(" | ").slice(0, 8000);
+}
+async function firstText(pdf) {
+  let out = "";
+  for (let i = 1; i <= Math.min(pdf.numPages, 10) && out.length < 12000; i++) {
+    try { const p = await pdf.getPage(i), c = await p.getTextContent(); out += c.items.map(x => x.str).join(" ") + " "; } catch (e) { }
+  }
+  return out.replace(/\s+/g, " ").trim().slice(0, 12000);
+}
+async function extract(file) {
+  const out = { title: "", author: "", subject: "", keywords: "", toc: "", text: "", pages: 0, cover: null, locked: false };
+  if (typeof pdfjsLib === "undefined") return out;
+  let pdf;
+  try { pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; }
+  catch (e) { out.locked = !!(e && e.name === "PasswordException"); return out; }
+  try {
+    out.pages = pdf.numPages;
+    const m = await pdf.getMetadata().catch(() => null), i = (m && m.info) || {};
+    out.title = (i.Title || "").trim(); if (BAD_TITLE.test(out.title)) out.title = "";
+    out.author = (i.Author || "").trim(); out.subject = (i.Subject || "").trim(); out.keywords = (i.Keywords || "").trim();
+    out.cover = await renderCover(pdf).catch(() => null);
+    out.toc = await outlineText(pdf).catch(() => "");
+    out.text = await firstText(pdf);
+  } catch (e) { console.warn(e); }
+  finally { try { pdf.destroy(); } catch (e) { } }
+  return out;
+}
+
+/* ---------- record prep & duplicates ---------- */
+function prep(b) {
+  if (coverURL.has(b.id)) URL.revokeObjectURL(coverURL.get(b.id));
+  if (b.cover) coverURL.set(b.id, URL.createObjectURL(b.cover)); else coverURL.delete(b.id);
+  const L = s => (s || "").toLowerCase();
+  b.tags = b.tags || [];
+  b._auto = [...new Set(String(b.path || "").split("/").slice(0, -1).map(x => x.trim().toLowerCase()).filter(x => x && x.length < 50))];
+  retag(b);
+  b._t = L(b.title + " " + b.fileName); b._a = L(b.author);
+  b._x = L(b.text);
+  b._tk = titleKey(b.title);
+}
+let tagAlias = new Map(), mergeDismissed = new Set();
+function retag(b) {
+  const ra = t => { let n = 0; while (tagAlias.has(t) && n++ < 10) t = tagAlias.get(t); return t; };
+  b._all = [...new Set([...b.tags, ...b._auto].map(ra).filter(Boolean))];
+  b._p = (b._all.join(" ") + " " + (b.subject || "") + " " + (b.keywords || "") + " " + (b.toc || "")).toLowerCase();
+}
+function computeDups() {
+  const fp = new Map(), tk = new Map();
+  for (const b of books) {
+    if (!fp.has(b.fp)) fp.set(b.fp, []); fp.get(b.fp).push(b);
+    if (b._tk.length >= 6) { if (!tk.has(b._tk)) tk.set(b._tk, []); tk.get(b._tk).push(b); }
+  }
+  for (const b of books) {
+    const e = fp.get(b.fp), s = tk.get(b._tk);
+    if (e.length > 1) { b._dup = "exact"; b._grp = "fp:" + b.fp; b._gn = e.length; }
+    else if (s && s.length > 1) { b._dup = "similar"; b._grp = "t:" + b._tk; b._gn = s.length; }
+    else { b._dup = null; b._grp = null; b._gn = 0; }
+  }
+}
+
+/* ---------- adding files ---------- */
+function enqueue(srcs) { srcs = srcs.filter(s => isPdf(s.file.name)); if (!srcs.length) { toast("No PDF files found."); return; } chain = chain.then(() => runAdd(srcs)).catch(console.error); }
+function progress(text, frac) { $("#progress").classList.add("on"); $("#pText").textContent = text; $("#pFill").style.width = Math.round(frac * 100) + "%"; }
+async function runAdd(srcs) {
+  cancelFlag = false;
+  const res = { added: 0, skipped: 0, relinked: 0, failed: 0 };
+  let i = 0;
+  for (const s of srcs) {
+    if (cancelFlag) break;
+    i++; progress(`Adding ${i} of ${srcs.length} — ${s.file.name}`, i / srcs.length);
+    try {
+      if (books.some(b => b.path === s.path && b.size === s.file.size && linked(b))) { res.skipped++; continue; }
+      const fp = await fingerprint(s.file);
+      if (books.some(b => b.fp === fp && b.path === s.path && linked(b))) { res.skipped++; continue; }
+      const ghost = books.find(b => b.fp === fp && !linked(b));
+      if (ghost) { ghost.handle = s.handle || null; ghost.path = s.path; session.set(ghost.id, s.file); await saveBook(ghost); res.relinked++; continue; }
+      const x = await extract(s.file);
+      const tags = [...new Set(x.keywords.split(/[;,]/).map(t => t.trim().toLowerCase()).filter(t => t && t.length < 40))].slice(0, 8);
+      const b = { id: uid(), title: x.title || cleanName(s.file.name), author: x.author, tags, subject: x.subject, keywords: x.keywords, toc: x.toc, text: x.text, pages: x.pages, fileName: s.file.name, path: s.path, size: s.file.size, lastModified: s.file.lastModified, fp, cover: x.cover, handle: s.handle || null, addedAt: Date.now(), locked: x.locked };
+      books.push(b); prep(b); session.set(b.id, s.file); await saveBook(b); res.added++;
+      if (i % 4 === 0) { computeDups(); scheduleRender(); }
+    } catch (e) { console.warn(e); res.failed++; }
+  }
+  $("#progress").classList.remove("on");
+  computeDups(); render();
+  const parts = [`Added ${res.added}`];
+  if (res.relinked) parts.push(`re-linked ${res.relinked}`);
+  if (res.skipped) parts.push(`${res.skipped} already in library`);
+  if (res.failed) parts.push(`${res.failed} failed`);
+  if (cancelFlag) parts.push("cancelled");
+  const dups = books.filter(b => b._dup).length;
+  toast(parts.join(" · ") + (dups ? ` — ${dups} items flagged as duplicates` : ""));
+}
+async function walk(dir, path, out = []) {
+  for await (const [name, h] of dir.entries()) {
+    if (h.kind === "file") { if (isPdf(name)) out.push({ file: await h.getFile(), handle: h, path: path + "/" + name }); }
+    else await walk(h, path + "/" + name, out);
+  }
+  return out;
+}
+const entryFile = en => new Promise((res, rej) => en.file(res, rej));
+async function readAll(r) { const all = []; for (;;) { const b = await new Promise((res, rej) => r.readEntries(res, rej)); if (!b.length) break; all.push(...b); } return all; }
+async function walkEntry(en, base, out) {
+  if (en.isFile) { if (isPdf(en.name)) out.push({ file: await entryFile(en), handle: null, path: base + en.name }); }
+  else if (en.isDirectory) for (const c of await readAll(en.createReader())) await walkEntry(c, base + en.name + "/", out);
+}
+async function saveFolder(dir) {
+  const list = (await metaGet("folders")) || [];
+  for (const f of list) { try { if (await f.handle.isSameEntry(dir)) return; } catch (e) { } }
+  list.push({ name: dir.name, handle: dir }); await metaSet("folders", list);
+}
+async function pickFiles() {
+  if (window.showOpenFilePicker) {
+    try {
+      const hs = await showOpenFilePicker({ multiple: true, types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }] });
+      enqueue(await Promise.all(hs.map(async h => ({ file: await h.getFile(), handle: h, path: h.name }))));
+    } catch (e) { if (e.name !== "AbortError") toast(e.message, true); }
+  } else $("#fileInput").click();
+}
+async function pickFolder() {
+  if (window.showDirectoryPicker) {
+    try {
+      const dir = await showDirectoryPicker({ mode: "read" });
+      progress("Scanning folder…", 0.05); await saveFolder(dir);
+      const srcs = await walk(dir, dir.name); $("#progress").classList.remove("on"); enqueue(srcs);
+    } catch (e) { $("#progress").classList.remove("on"); if (e.name !== "AbortError") toast(e.message, true); }
+  } else $("#folderInput").click();
+}
+async function rescan() {
+  const list = (await metaGet("folders")) || [];
+  if (!list.length) { toast("No folders linked yet. Use “Add folder” first (Chrome/Edge)."); return; }
+  const srcs = []; progress("Scanning folders…", 0.05);
+  for (const f of list) {
+    try {
+      let p = await f.handle.queryPermission({ mode: "read" });
+      if (p !== "granted") p = await f.handle.requestPermission({ mode: "read" });
+      if (p === "granted") await walk(f.handle, f.name, srcs);
+    } catch (e) { console.warn(e); }
+  }
+  $("#progress").classList.remove("on"); enqueue(srcs);
+}
+$("#fileInput").onchange = e => { enqueue([...e.target.files].map(f => ({ file: f, handle: null, path: f.name }))); e.target.value = ""; };
+$("#folderInput").onchange = e => { enqueue([...e.target.files].map(f => ({ file: f, handle: null, path: f.webkitRelativePath || f.name }))); e.target.value = ""; };
+
+/* drag & drop */
+let dragDepth = 0;
+addEventListener("dragenter", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; $("#drop").classList.add("on"); } });
+addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("#drop").classList.remove("on"); });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", async e => {
+  e.preventDefault(); dragDepth = 0; $("#drop").classList.remove("on");
+  const jobs = [...e.dataTransfer.items].filter(i => i.kind === "file").map(i => ({
+    h: i.getAsFileSystemHandle ? i.getAsFileSystemHandle() : null,
+    en: i.webkitGetAsEntry ? i.webkitGetAsEntry() : null, f: i.getAsFile()
+  }));
+  const srcs = []; progress("Reading dropped items…", 0.05);
+  try {
+    for (const j of jobs) {
+      let h = null; try { h = j.h ? await j.h : null; } catch (err) { }
+      if (h) {
+        if (h.kind === "file") { if (isPdf(h.name)) srcs.push({ file: await h.getFile(), handle: h, path: h.name }); }
+        else { await saveFolder(h).catch(() => { }); await walk(h, h.name, srcs); }
+      } else if (j.en) await walkEntry(j.en, "", srcs);
+      else if (j.f) srcs.push({ file: j.f, handle: null, path: j.f.name });
+    }
+  } catch (err) { console.warn(err); }
+  $("#progress").classList.remove("on"); enqueue(srcs);
+});
+
+/* ---------- open / edit / remove ---------- */
+function openBook(b) { return openCopy(b); }
+async function openCopy(b) {
+  try {
+    let file = session.get(b.id);
+    if (!file && b.handle) {
+      let p = await b.handle.queryPermission({ mode: "read" });
+      if (p !== "granted") p = await b.handle.requestPermission({ mode: "read" });
+      if (p !== "granted") throw new Error("denied");
+      file = await b.handle.getFile(); session.set(b.id, file);
+    }
+    if (!file || !file.slice) { toast("This book isn't linked to its file right now. Use “Add folder” / “Add files” on the original location and it will re-link automatically.", true); return; }
+    const url = URL.createObjectURL(new Blob([file], { type: "application/pdf" })); window.open(url, "_blank"); setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch (e) { toast("Couldn't open this file — it may have been moved, renamed or deleted.", true); }
+}
+let editing = null;
+function editBook(b) {
+  editing = b; $("#eTitle").value = b.title; $("#eAuthor").value = b.author || ""; $("#eTags").value = (b.tags || []).join(", ");
+  $("#ePath").textContent = b.path + " · " + fmtSize(b.size); $("#editDlg").showModal();
+}
+$("#editForm").addEventListener("submit", async e => {
+  if (!editing || !e.submitter || e.submitter.value !== "ok") return;
+  editing.title = $("#eTitle").value.trim() || cleanName(editing.fileName);
+  editing.author = $("#eAuthor").value.trim();
+  editing.tags = [...new Set($("#eTags").value.split(",").map(t => t.trim().toLowerCase()).filter(Boolean))];
+  prep(editing); computeDups(); render(); await saveBook(editing);
+});
+async function removeBooks(ids) {
+  if (!ids.length) return;
+  if (!confirm(`Remove ${ids.length} item${ids.length > 1 ? "s" : ""} from the library?\n\nThis only removes them from PDF Shelf — your PDF files on disk are NOT deleted.`)) return;
+  const set = new Set(ids);
+  await tx("books", "readwrite", s => { ids.forEach(id => s.delete(id)); });
+  books = books.filter(b => !set.has(b.id));
+  ids.forEach(id => { if (coverURL.has(id)) URL.revokeObjectURL(coverURL.get(id)); coverURL.delete(id); session.delete(id); state.sel.delete(id); });
+  computeDups(); if (state.group && !books.some(b => b._grp === state.group)) state.group = null;
+  render(); scheduleBackup(); toast(`Removed ${ids.length} from library.`);
+}
+
+/* ---------- search / sort / render ---------- */
+function score(b, toks) {
+  if (!toks.length) return 1;
+  const f = state.field; let s = 0;
+  for (const t of toks) {
+    let h = 0;
+    if ((f === "all" || f === "title") && b._t.includes(t)) h += 5;
+    if ((f === "all" || f === "author") && b._a.includes(t)) h += 4;
+    if ((f === "all" || f === "topic") && b._p.includes(t)) h += 3;
+    if ((f === "all" || f === "text") && b._x.includes(t)) h += 1;
+    if (!h) return 0; s += h;
+  }
+  return s;
+}
+const nat = (a, b) => (a || "").localeCompare(b || "", undefined, { numeric: true, sensitivity: "base" });
+const sorters = {
+  added: (a, b) => b.addedAt - a.addedAt, title: (a, b) => nat(a.title, b.title),
+  author: (a, b) => nat(a.author || "~", b.author || "~") || nat(a.title, b.title),
+  pages: (a, b) => b.pages - a.pages, size: (a, b) => b.size - a.size
+};
+function filtered() {
+  const toks = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+  let list = books.map(b => ({ b, s: score(b, toks) })).filter(x => x.s > 0);
+  if (state.tag) list = list.filter(x => x.b._all.includes(state.tag));
+  if (state.dupOnly) list = list.filter(x => x.b._dup);
+  if (state.group) list = list.filter(x => x.b._grp === state.group);
+  list.sort((x, y) => {
+    if (toks.length && y.s !== x.s) return y.s - x.s;
+    if (state.dupOnly && !state.group && x.b._grp !== y.b._grp) return nat(x.b._grp, y.b._grp);
+    return sorters[state.sort](x.b, y.b);
+  });
+  return { list: list.map(x => x.b), toks };
+}
+function hl(t, toks) {
+  if (!toks.length) return esc(t);
+  const re = new RegExp("(" + toks.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+  return String(t).split(re).map((p, i) => i % 2 ? `<mark>${esc(p)}</mark>` : esc(p)).join("");
+}
+function card(b, toks) {
+  const sel = state.sel.has(b.id), cv = coverURL.get(b.id);
+  const ph = `<div class="ph" style="background:hsl(${hue(b.title)} 45% 42%)">${esc((b.title.match(/[A-Za-z0-9]/) || ["?"])[0].toUpperCase())}</div>`;
+  const badge = b._dup ? `<button class="badge ${b._dup}" data-act="grp" data-id="${b.id}" title="Show all ${b._gn} matching items">${b._dup === "exact" ? "Exact duplicate" : "Possible duplicate"} ×${b._gn}</button>` : "";
+  const unl = linked(b) ? "" : `<span class="badge unlinked" title="Add its folder again to re-link this file">Not linked</span>`;
+  return `<article class="card ${b._dup ? "dup-" + b._dup : ""} ${sel ? "sel" : ""}">
+  <label class="chk"><input type="checkbox" data-act="sel" data-id="${b.id}" ${sel ? "checked" : ""} aria-label="Select"></label>
+  <div class="cover" data-act="open" data-id="${b.id}" title="Open PDF">${cv ? `<img loading="lazy" src="${cv}" alt="">` : ph}</div>
+  <div class="meta">
+    <h3 title="${esc(b.title)}">${hl(b.title, toks)}</h3>
+    <p class="au">${b.author ? hl(b.author, toks) : "<i>Unknown author</i>"}</p>
+    <p class="sub">${b.pages ? b.pages + " pp · " : ""}${fmtSize(b.size)}${b.locked ? " · 🔒 locked" : ""}</p>
+    <p class="path" title="${esc(b.path)}">${esc(b.path)}</p>
+    ${badge}${unl}
+    ${b._all.length ? `<div class="tags">${b._all.slice(0, 4).map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
+    <div class="acts"><button data-act="open" data-id="${b.id}">Open</button><button data-act="edit" data-id="${b.id}">Edit</button><button class="danger" data-act="del" data-id="${b.id}">Remove</button></div>
+  </div></article>`;
+}
+let showAllTags = false;
+let rq = 0; const scheduleRender = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(render); };
+function render() {
+  const { list, toks } = filtered();
+  const dupN = books.filter(b => b._dup).length;
+  $("#btnDup").textContent = `Duplicates (${dupN})`; $("#btnDup").classList.toggle("primary", state.dupOnly);
+  // tag chips
+  const counts = new Map(); books.forEach(b => b._all.forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+  const sorted = [...counts].sort((a, b) => b[1] - a[1]), top = showAllTags ? sorted : sorted.slice(0, 30);
+  $("#tagbar").className = "tagbar" + (showAllTags ? " all" : "");
+  $("#tagbar").innerHTML = top.map(([t, n]) => `<span class="chip ${state.tag === t ? "on" : ""}" data-act="tag" data-tag="${esc(t)}">${esc(t)} · ${n}</span>`).join("") + (books.length ? `<span class="chip" data-act="topics">✎ Manage topics</span>` : "") + (sorted.length > 30 ? `<span class="chip" data-act="moretags">${showAllTags ? "Show fewer" : "Show all " + sorted.length + " topics"}</span>` : "");
+  // banners
+  const unl = books.filter(b => !linked(b)).length, b = [];
+  if (unl) b.push(`<div class="banner">⚠ ${unl} item${unl > 1 ? "s aren't" : " isn't"} linked to a file on this computer yet. Click “Rescan folders” or “Add folder” and pick the original location — they'll re-link automatically (no duplicates created).</div>`);
+  if (!window.showDirectoryPicker) b.push(`<div class="banner info">Tip: Chrome or Edge remember where your files are and support auto-backup. In this browser, links only last until you close the tab.</div>`);
+  if (typeof pdfjsLib === "undefined") b.push(`<div class="banner">Couldn't load the PDF engine. Connect to the internet once and reload — it's needed to read new PDFs.</div>`);
+  $("#banners").innerHTML = b.join("");
+  // selection bar
+  const sb = $("#selbar");
+  if (state.sel.size) {
+    sb.style.display = "flex";
+    sb.innerHTML = `<strong>${state.sel.size} selected</strong><button data-act="selall">Select all shown</button><button data-act="seltag">Add tag…</button><button class="danger" data-act="selrm">Remove from library</button><button data-act="selclear">Clear</button>`;
+  } else sb.style.display = "none";
+  // status
+  const grpChip = state.group ? `<button class="chip on" data-act="clrgrp">Showing one duplicate group ✕</button>` : "";
+  $("#status").innerHTML = `<span>${list.length === books.length ? `${books.length} book${books.length === 1 ? "" : "s"}` : `${list.length} of ${books.length}`}</span>${grpChip}${state.q && list.length ? `<button class="chip" data-act="tagshown" title="Add one tag to every book this search found">🏷 Tag all ${list.length} results…</button>` : ""}${state.tag ? `<button class="chip on" data-act="tag" data-tag="${esc(state.tag)}">tag: ${esc(state.tag)} ✕</button>` : ""}`;
+  // library
+  const lib = $("#lib");
+  if (!books.length) {
+    lib.innerHTML = `<div class="empty"><h2>Your shelf is empty</h2><p>Drop PDF files or whole folders anywhere on this page, or use the buttons.</p><div class="row"><button class="primary" data-act="addfiles">+ Add files</button><button class="primary" data-act="addfolder">+ Add folder</button><button data-act="import">Restore from backup…</button></div></div>`;
+  } else if (!list.length) {
+    lib.innerHTML = `<div class="empty"><h2>No matches</h2><p>Try a different search, or switch “Everywhere”.</p></div>`;
+  } else {
+    lib.className = state.sel.size ? "selecting" : "";
+    lib.innerHTML = `<div class="grid ${state.view === "list" ? "list" : ""}">${list.map(x => card(x, toks)).join("")}</div>`;
+  }
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id, b = id && books.find(x => x.id === id);
+  if (act === "open" && b) openBook(b);
+  else if (act === "edit" && b) editBook(b);
+  else if (act === "del" && b) removeBooks([b.id]);
+  else if (act === "sel" && b) { el.checked ? state.sel.add(id) : state.sel.delete(id); render(); }
+  else if (act === "grp" && b) { state.group = b._grp; state.dupOnly = false; render(); scrollTo(0, 0); }
+  else if (act === "clrgrp") { state.group = null; render(); }
+  else if (act === "tag") { state.tag = state.tag === el.dataset.tag ? null : el.dataset.tag; render(); }
+  else if (act === "topics") { $("#topicFilter").value = ""; renderTopics(); $("#topicDlg").showModal(); }
+  else if (act === "moretags") { showAllTags = !showAllTags; render(); }
+  else if (act === "tagshown") {
+    const shown = filtered().list;
+    const t = (prompt(`Add this topic tag to all ${shown.length} books currently shown:`, state.q.trim().toLowerCase()) || "").trim().toLowerCase(); if (!t) return;
+    let n = 0; progress("Tagging…", 0.1);
+    for (const x of shown) { if (!x.tags.includes(t)) { x.tags.push(t); prep(x); await saveBook(x); n++; } }
+    $("#progress").classList.remove("on"); render(); toast(`Tag “${t}” added to ${n} book${n === 1 ? "" : "s"}.`);
+  }
+  else if (act === "selall") { filtered().list.forEach(x => state.sel.add(x.id)); render(); }
+  else if (act === "selclear") { state.sel.clear(); render(); }
+  else if (act === "selrm") removeBooks([...state.sel]);
+  else if (act === "seltag") {
+    const t = (prompt("Tag to add to the selected books:") || "").trim().toLowerCase(); if (!t) return;
+    for (const id2 of state.sel) { const x = books.find(y => y.id === id2); if (x && !x.tags.includes(t)) { x.tags.push(t); prep(x); await saveBook(x); } }
+    render(); toast(`Tag “${t}” added.`);
+  }
+  else if (act === "addfiles") pickFiles();
+  else if (act === "addfolder") pickFolder();
+  else if (act === "import") $("#importInput").click();
+});
+$("#btnFiles").onclick = pickFiles; $("#btnFolder").onclick = pickFolder; $("#btnRescan").onclick = rescan;
+$("#pCancel").onclick = () => { cancelFlag = true; };
+let qt; $("#q").oninput = e => { clearTimeout(qt); qt = setTimeout(() => { state.q = e.target.value; render(); }, 120); };
+$("#field").onchange = e => { state.field = e.target.value; render(); };
+$("#sort").onchange = e => { state.sort = e.target.value; render(); };
+$("#btnView").onclick = () => { state.view = state.view === "grid" ? "list" : "grid"; try { localStorage.setItem("pdfshelf-view", state.view); } catch (e) { } render(); };
+$("#btnDup").onclick = () => { state.dupOnly = !state.dupOnly; state.group = null; render(); };
+addEventListener("keydown", e => {
+  if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); }
+  if (e.key === "Escape" && document.activeElement === $("#q")) { $("#q").value = ""; state.q = ""; render(); $("#q").blur(); }
+});
+
+/* ---------- toast ---------- */
+let tt; function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = "on" + (err ? " err" : ""); clearTimeout(tt); tt = setTimeout(() => t.className = "", err ? 7000 : 4500); }
+
+/* ---------- backup / restore ---------- */
+const blobToDataURL = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+function dataURLToBlob(u) { const [h, d] = u.split(","), m = h.match(/:(.*?);/)[1], bin = atob(d), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: m }); }
+async function serialize() {
+  const items = [];
+  for (const b of books) { const o = clean(b); delete o.handle; o.cover = b.cover ? await blobToDataURL(b.cover) : null; items.push(o); }
+  return JSON.stringify({ app: "pdf-shelf", version: 1, exported: new Date().toISOString(), tagAlias: [...tagAlias], books: items });
+}
+async function exportLibrary() {
+  const url = URL.createObjectURL(new Blob([await serialize()], { type: "application/json" }));
+  const a = document.createElement("a"); a.href = url; a.download = `pdf-shelf-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast("Backup downloaded.");
+}
+async function importBackup(file) {
+  try {
+    const data = JSON.parse(await file.text()); if (data.app !== "pdf-shelf" || !Array.isArray(data.books)) throw new Error("Not a PDF Shelf backup file.");
+    if (Array.isArray(data.tagAlias)) { for (const [k, v] of data.tagAlias) if (!tagAlias.has(k)) tagAlias.set(k, v); await metaSet("tagAlias", [...tagAlias]); }
+    let added = 0, skipped = 0; progress("Restoring…", 0.1);
+    for (const o of data.books) {
+      if (books.some(b => b.id === o.id || (b.fp === o.fp && b.path === o.path))) { skipped++; continue; }
+      o.cover = o.cover ? dataURLToBlob(o.cover) : null; o.handle = null; books.push(o); prep(o); await saveBook(o); added++;
+    }
+    $("#progress").classList.remove("on"); computeDups(); render();
+    toast(`Restored ${added} books${skipped ? `, ${skipped} already present` : ""}. Now click “Add folder” on your PDF folders to re-link the files.`);
+  } catch (e) { $("#progress").classList.remove("on"); toast("Couldn't import: " + e.message, true); }
+}
+$("#btnExport").onclick = () => { $("#menu").open = false; exportLibrary(); };
+$("#btnImport").onclick = () => { $("#menu").open = false; $("#importInput").click(); };
+$("#importInput").onchange = e => { if (e.target.files[0]) importBackup(e.target.files[0]); e.target.value = ""; };
+
+let backupHandle = null, backupTimer = null;
+function setBackupStatus(kind, when) {
+  const el = $("#bk"); el.className = "pill";
+  if (kind === "none") el.textContent = "Backup: not set up";
+  else if (kind === "ok") { el.classList.add("ok"); el.textContent = "Auto-backup ✓ " + (when || new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+  else if (kind === "needs") { el.classList.add("needs"); el.textContent = "Click to re-enable auto-backup"; }
+  else { el.textContent = "Backup failed — click to retry"; }
+}
+async function writeBackup() {
+  if (!backupHandle) return;
+  try {
+    if ((await backupHandle.queryPermission({ mode: "readwrite" })) !== "granted") { setBackupStatus("needs"); return; }
+    const w = await backupHandle.createWritable(); await w.write(await serialize()); await w.close(); setBackupStatus("ok");
+  } catch (e) { console.warn(e); setBackupStatus("err"); }
+}
+function scheduleBackup() { clearTimeout(backupTimer); backupTimer = setTimeout(writeBackup, 2500); }
+async function linkBackup() {
+  $("#menu").open = false;
+  if (!window.showSaveFilePicker) { toast("Auto-backup needs Chrome or Edge. Use “Export library” instead.", true); return; }
+  try {
+    backupHandle = await showSaveFilePicker({ suggestedName: "pdf-shelf-library.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
+    await metaSet("backup", backupHandle); await writeBackup(); toast("Auto-backup is on. Keep that file somewhere safe (e.g. Documents or OneDrive).");
+  } catch (e) { if (e.name !== "AbortError") toast(e.message, true); }
+}
+$("#btnLink").onclick = linkBackup;
+const stemOf = t => {
+  const s = t.toLowerCase().replace(/[^a-z0-9]+/g, ""); if (s.length < 5) return s;
+  for (const suf of ["ations", "ation", "ings", "ing", "ers", "er", "ies", "es", "ed", "s"]) if (s.endsWith(suf) && s.length - suf.length >= 4) return s.slice(0, -suf.length);
+  return s;
+};
+function topicCounts() { const c = new Map(); books.forEach(b => b._all.forEach(t => c.set(t, (c.get(t) || 0) + 1))); return c; }
+function suggestions() {
+  const g = new Map();
+  for (const [t, n] of topicCounts()) { const k = stemOf(t); if (k.length < 3) continue; if (!g.has(k)) g.set(k, []); g.get(k).push([t, n]); }
+  return [...g].filter(([k, m]) => m.length > 1 && !mergeDismissed.has(k)).map(([k, m]) => { m.sort((a, b) => b[1] - a[1] || a[0].length - b[0].length); return { key: k, members: m, target: m[0][0] }; })
+    .sort((a, b) => b.members.reduce((x, y) => x + y[1], 0) - a.members.reduce((x, y) => x + y[1], 0));
+}
+function mergeInto(from, to) {
+  if (from === to) return;
+  tagAlias.forEach((v, k) => { if (v === from) tagAlias.set(k, to); });
+  tagAlias.delete(to); tagAlias.set(from, to);
+}
+function renderTopics() {
+  const f = $("#topicFilter").value.trim().toLowerCase(), c = topicCounts();
+  const sg = f ? [] : suggestions();
+  const sgHtml = sg.length ? `<div style="margin-bottom:12px;padding:8px 10px;border-radius:10px;background:var(--bg);border-left:3px solid var(--mint)"><div class="trow" style="border:0"><b>Suggested merges (${sg.length})</b><button class="primary" data-a="mall">Merge all</button></div>${sg.map(x => `<div class="trow"><b title="${esc(x.members.map(m => m[0]).join(", "))}">${x.members.map(m => esc(m[0]) + " <span class=hint>" + m[1] + "</span>").join(" · ")} → <u>${esc(x.target)}</u></b><button data-a="msug" data-k="${esc(x.key)}">Merge</button><button class="ghost" data-a="mdis" data-k="${esc(x.key)}" title="Not the same topic">Dismiss</button></div>`).join("")}</div>` : "";
+  const rows = [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).filter(([t]) => !f || t.includes(f));
+  $("#topicList").innerHTML = sgHtml + rows.map(([t, n]) => `<div class="trow"><b title="${esc(t)}">${esc(t)}</b><span class="hint">${n}</span><button data-a="ren" data-t="${esc(t)}">Rename / merge</button><button class="danger" data-a="hide" data-t="${esc(t)}">Hide</button></div>`).join("") || '<p class="hint">No topics found.</p>';
+}
+async function applyAlias() {
+  try { await metaSet("tagAlias", [...tagAlias]); } catch (e) { }
+  books.forEach(retag); if (state.tag && !books.some(b => b._all.includes(state.tag))) state.tag = null;
+  render(); renderTopics(); scheduleBackup();
+}
+$("#topicFilter").oninput = renderTopics;
+$("#topicClose").onclick = () => $("#topicDlg").close();
+$("#topicReset").onclick = async () => { if (confirm("Undo all topic renames, merges and hidden topics?")) { tagAlias.clear(); mergeDismissed.clear(); try { await metaSet("mergeDismissed", []); } catch (e) { } await applyAlias(); } };
+$("#topicList").addEventListener("click", async e => {
+  const el = e.target.closest("[data-a]"); if (!el) return; const t = el.dataset.t, a = el.dataset.a;
+  if (a === "msug" || a === "mall" || a === "mdis") {
+    const sg = suggestions();
+    if (a === "mdis") { mergeDismissed.add(el.dataset.k); try { await metaSet("mergeDismissed", [...mergeDismissed]); } catch (e) { } renderTopics(); return; }
+    for (const x of (a === "mall" ? sg : sg.filter(y => y.key === el.dataset.k))) x.members.slice(1).forEach(m => mergeInto(m[0], x.target));
+    await applyAlias(); return;
+  }
+  if (a === "ren") {
+    const v = (prompt(`Rename “${t}” to:\n\n(Type the name of an existing topic to merge the two.)`, t) || "").trim().toLowerCase();
+    if (!v || v === t) return;
+    tagAlias.forEach((to, from) => { if (to === t) tagAlias.set(from, v); });
+    tagAlias.delete(v); tagAlias.set(t, v);
+  } else {
+    if (!confirm(`Hide the topic “${t}”? Books are not affected.`)) return;
+    tagAlias.forEach((to, from) => { if (to === t) tagAlias.set(from, ""); });
+    tagAlias.set(t, "");
+  }
+  await applyAlias();
+});
+$("#bk").onclick = async () => {
+  if (!backupHandle) return linkBackup();
+  try { await backupHandle.requestPermission({ mode: "readwrite" }); } catch (e) { }
+  writeBackup();
+};
+
+/* ---------- init ---------- */
+(async function init() {
+  try { state.view = localStorage.getItem("pdfshelf-view") || "grid"; } catch (e) { }
+  if (typeof pdfjsLib !== "undefined") await initPdfJs();
+  try {
+    db = await openDB();
+    books = (await tx("books", "readonly", s => s.getAll())) || [];
+    tagAlias = new Map((await metaGet("tagAlias").catch(() => null)) || []);
+    mergeDismissed = new Set((await metaGet("mergeDismissed").catch(() => null)) || []);
+    books.forEach(prep); computeDups();
+    backupHandle = (await metaGet("backup").catch(() => null)) || null;
+    if (backupHandle) { let p = "prompt"; try { p = await backupHandle.queryPermission({ mode: "readwrite" }); } catch (e) { } setBackupStatus(p === "granted" ? "ok" : "needs"); } else setBackupStatus("none");
+  } catch (e) { toast("Storage isn't available in this browser mode (private window?). Library won't be saved.", true); db = null; }
+  let persisted = false, usage = "";
+  try {
+    if (navigator.storage && navigator.storage.persist) persisted = await navigator.storage.persist();
+    if (navigator.storage && navigator.storage.estimate) { const est = await navigator.storage.estimate(); usage = ` · using ${fmtSize(est.usage || 0)}`; }
+  } catch (e) { }
+  $("#foot").textContent = `Library saved in this browser${usage}. ${persisted ? "Storage is marked persistent." : "Browser may clear it under disk pressure — keep a backup."} Your PDFs are never copied or uploaded.`;
+  render();
+})();
+</script>
+</body>
+</html>
